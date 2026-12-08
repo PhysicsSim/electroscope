@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>箔検電器シミュレーター | 静電誘導・帯電のアニメーション</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans JP & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans JP', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* Custom range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #e2e8f0;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    canvas {
+      touch-action: none; /* Prevent scrolling while dragging on touch devices */
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-white shadow-sm">
+          <!-- Simple Electroscope Icon -->
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="6" y1="4" x2="18" y2="4"></line>
+            <line x1="12" y1="4" x2="12" y2="14"></line>
+            <line x1="12" y1="14" x2="8" y2="20"></line>
+            <line x1="12" y1="14" x2="16" y2="20"></line>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-800 leading-tight">箔検電器シミュレーター</h1>
+          <p class="text-xs text-slate-500">静電誘導・誘導による帯電・接触による帯電を視覚的に学ぼう</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full">
+        <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>帯電体をドラッグして自由に動かせます</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Left Column: Interactive Simulation Canvas -->
+      <section class="lg:col-span-7 flex flex-col gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+          <!-- Demo / Live Caption Bar -->
+          <div id="captionBanner" class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 min-h-[56px]">
+            <div class="flex items-center gap-2.5">
+              <span id="modeBadge" class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700">手動操作</span>
+              <p id="captionText" class="text-sm font-medium text-slate-700 leading-snug">
+                帯電体をドラッグして金属板に近づけたり、接触させたりしてみましょう。
+              </p>
+            </div>
+            <button id="stopDemoBtn" class="hidden shrink-0 text-xs font-semibold px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 hover:bg-rose-200 transition cursor-pointer">
+              停止
+            </button>
+          </div>
+
+          <!-- Responsive Canvas Wrapper -->
+          <div id="canvasContainer" class="relative w-full aspect-[6/5] max-h-[560px] bg-gradient-to-b from-slate-50 via-white to-slate-100/80">
+            <canvas id="simCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <!-- Legend Footer -->
+          <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+            <div class="flex flex-wrap items-center gap-4">
+              <div class="flex items-center gap-1.5">
+                <span class="w-4 h-4 rounded-full bg-rose-500 text-white font-bold flex items-center justify-center text-[11px] leading-none shadow-sm">+</span>
+                <span>正電荷（動かない原子核）</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-4 h-4 rounded-full bg-blue-500 text-white font-bold flex items-center justify-center text-[11px] leading-none shadow-sm">−</span>
+                <span>自由電子（自由に移動）</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-4 h-4 rounded-full bg-amber-400 border border-amber-600/40 inline-block"></span>
+                <span>金属箔（アルミ・金箔）</span>
+              </div>
+            </div>
+            <div class="text-slate-400 hidden sm:block">※ 金属板に触れると接触帯電します</div>
+          </div>
+        </div>
+
+        <!-- Live Physics Explanation Card -->
+        <div id="explanationCard" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 transition-all">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <svg class="w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+              </svg>
+              現在の物理現象の解説
+            </h2>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-slate-500">検電器の帯電状態:</span>
+              <span id="netChargeBadge" class="font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">中性 (0)</span>
+              <span class="text-slate-500 ml-1">箔の開き:</span>
+              <span id="leafAngleBadge" class="font-mono font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200">0°</span>
+            </div>
+          </div>
+          <p id="physicsExplanation" class="text-sm text-slate-600 leading-relaxed">
+            箔検電器は電気的に中性です。金属板と箔の正電荷と自由電子の数が釣り合っているため、箔は閉じています。
+          </p>
+        </div>
+      </section>
+
+      <!-- Right Column: Controls & Auto Demos -->
+      <aside class="lg:col-span-5 flex flex-col gap-4">
+
+        <!-- Auto Animation Demos -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <svg class="w-4 h-4 text-indigo-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              自動アニメーションモード
+            </h2>
+            <span class="text-[11px] text-slate-400">クリックで実演再生</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-2.5">
+            <button data-demo="induction" class="demo-btn group flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 transition text-left cursor-pointer">
+              <div>
+                <div class="text-sm font-semibold text-slate-800 group-hover:text-indigo-700">1. 静電誘導</div>
+                <div class="text-xs text-slate-500 mt-0.5">近づけると開き、遠ざけると閉じる</div>
+              </div>
+              <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition">
+                <svg class="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              </span>
+            </button>
+
+            <button data-demo="chargingByInduction" class="demo-btn group flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 transition text-left cursor-pointer">
+              <div>
+                <div class="text-sm font-semibold text-slate-800 group-hover:text-indigo-700">2. 誘導による帯電（アース）</div>
+                <div class="text-xs text-slate-500 mt-0.5">近づける→指で触れる→離す→遠ざける</div>
+              </div>
+              <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition">
+                <svg class="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              </span>
+            </button>
+
+            <button data-demo="chargingByContact" class="demo-btn group flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/50 transition text-left cursor-pointer">
+              <div>
+                <div class="text-sm font-semibold text-slate-800 group-hover:text-indigo-700">3. 接触による帯電</div>
+                <div class="text-xs text-slate-500 mt-0.5">金属板に接触させて電荷を直接移す</div>
+              </div>
+              <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition">
+                <svg class="w-3.5 h-3.5 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Rod Controls -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col gap-4">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <svg class="w-4 h-4 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"></path>
+            </svg>
+            帯電体の設定
+          </h2>
+
+          <!-- Rod Charge Type -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-2">帯電体の種類</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button id="btnRodNeg" class="rod-type-btn py-2.5 px-2 rounded-xl border text-xs font-semibold transition flex flex-col items-center gap-1 cursor-pointer">
+                <span class="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-xs font-bold">−</span>
+                <span>負帯電</span>
+                <span class="text-[10px] opacity-75 font-normal">エボナイト棒</span>
+              </button>
+              <button id="btnRodPos" class="rod-type-btn py-2.5 px-2 rounded-xl border text-xs font-semibold transition flex flex-col items-center gap-1 cursor-pointer">
+                <span class="w-5 h-5 rounded-full bg-rose-500 text-white flex items-center justify-center text-xs font-bold">+</span>
+                <span>正帯電</span>
+                <span class="text-[10px] opacity-75 font-normal">ガラス棒</span>
+              </button>
+              <button id="btnRodNeutral" class="rod-type-btn py-2.5 px-2 rounded-xl border text-xs font-semibold transition flex flex-col items-center gap-1 cursor-pointer">
+                <span class="w-5 h-5 rounded-full bg-slate-400 text-white flex items-center justify-center text-xs font-bold">0</span>
+                <span>中性</span>
+                <span class="text-[10px] opacity-75 font-normal">帯電なし</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Charge Strength Slider -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="strengthSlider" class="text-xs font-semibold text-slate-500">帯電の強さ</label>
+              <span id="strengthValue" class="text-xs font-mono font-semibold text-blue-600">80%</span>
+            </div>
+            <input id="strengthSlider" type="range" min="10" max="100" value="80" class="w-full" />
+          </div>
+        </div>
+
+        <!-- Electroscope Actions & Display Options -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col gap-4">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
+              <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"></path>
+              <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"></path>
+              <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
+            </svg>
+            箔検電器の操作・表示
+          </h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="groundBtn" class="py-3 px-4 rounded-xl border-2 border-emerald-500/40 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+              <span id="groundBtnDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <span id="groundBtnText">指で触れる（アース）</span>
+            </button>
+
+            <button id="resetBtn" class="py-3 px-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+              </svg>
+              <span>リセット（中性）</span>
+            </button>
+          </div>
+
+          <!-- Display Toggles -->
+          <div class="pt-2 border-t border-slate-100 flex flex-col gap-2.5">
+            <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer select-none">
+              <input id="toggleCharges" type="checkbox" checked class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500" />
+              <span>電荷（＋・ー）を表示する</span>
+            </label>
+            <label class="flex items-center gap-2.5 text-sm text-slate-700 cursor-pointer select-none">
+              <input id="toggleExplanation" type="checkbox" checked class="w-4 h-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500" />
+              <span>自由電子の動きの解説を表示する</span>
+            </label>
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * 箔検電器シミュレーター (Gold-Leaf Electroscope Simulator)
+     * 物理モデル + 自由電子パーティクルアニメーション + 自動実演モード
+     */
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. Canvas & Coordinate Setup (Logical Space: 600 x 500)
+      // =========================================================================
+      const LOGICAL_W = 600;
+      const LOGICAL_H = 500;
+
+      const canvas = document.getElementById('simCanvas');
+      const container = document.getElementById('canvasContainer');
+      const ctx = canvas.getContext('2d');
+
+      let scale = 1;
+      let dpr = window.devicePixelRatio || 1;
+
+      function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        scale = Math.min(rect.width / LOGICAL_W, rect.height / LOGICAL_H);
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // Electroscope Geometry Constants (in logical coordinates)
+      const PLATE_X = 300;
+      const PLATE_Y = 178;
+      const PLATE_W = 132;
+      const PLATE_H = 16;
+      const HINGE_X = 300;
+      const HINGE_Y = 330;
+      const LEAF_LEN = 92;
+      const LEAF_W = 11;
+
+      // =========================================================================
+      // 2. Simulation State
+      // =========================================================================
+      const state = {
+        // Charged Rod
+        rodX: 115,
+        rodY: 92,
+        rodW: 136,
+        rodH: 24,
+        rodType: -1,         // -1: Negative (ebonite), +1: Positive (glass), 0: Neutral
+        rodStrength: 0.8,    // 0.1 to 1.0
+        isDragging: false,
+        dragOffsetX: 0,
+        dragOffsetY: 0,
+
+        // Electroscope Physics
+        qNet: 0,             // Net charge on electroscope (-1.0 to +1.0)
+        qPlate: 0,           // Charge on top metal plate
+        qLeaves: 0,          // Charge on gold leaves
+        inducedShift: 0,     // Polarization shift due to rod proximity
+        isGrounded: false,   // Finger touching plate
+        groundFlow: 0,       // Smoothed electron flow rate (+: into plate, -: out to earth)
+        contactGlow: 0,      // Visual feedback timer when rod touches plate
+        isTouchingPlate: false,
+
+        // Gold Leaves Spring-Damper Physics
+        leafAngle: 2.5,      // degrees
+        leafVel: 0,
+
+        // Display Options
+        showCharges: true,
+        showExplanation: true,
+
+        // Animation Timer
+        time: 0,
+      };
+
+      // =========================================================================
+      // 3. Free Electrons Particle System
+      // =========================================================================
+      // Fixed positive charges (+): 6 on plate, 4 on left leaf, 4 on right leaf = 14 total.
+      // Free electrons (-): count dynamically adjusts based on qNet (around 14 when neutral).
+      const TOTAL_PROTONS = 14;
+      const electrons = [];
+
+      function initElectrons() {
+        electrons.length = 0;
+        for (let i = 0; i < 24; i++) {
+          electrons.push({
+            id: i,
+            x: PLATE_X + (Math.random() - 0.5) * 80,
+            y: PLATE_Y,
+            active: i < TOTAL_PROTONS,
+            alpha: i < TOTAL_PROTONS ? 1 : 0,
+            targetX: PLATE_X,
+            targetY: PLATE_Y,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+      initElectrons();
+
+      // =========================================================================
+      // 4. Automatic Demo Engine
+      // =========================================================================
+      const demo = {
+        active: false,
+        name: null,
+        elapsed: 0,
+        steps: []
+      };
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function easeInOutCubic(t) {
+        t = Math.max(0, Math.min(1, t));
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      const DEMOS = {
+        induction: {
+          label: '自動実演: 静電誘導',
+          setup: () => {
+            resetElectroscope();
+            state.rodType = -1;
+            state.rodStrength = 0.85;
+            state.rodX = 110;
+            state.rodY = 85;
+            syncControlsUI();
+          },
+          steps: [
+            {
+              duration: 1.4,
+              caption: '① 負（−）に帯電したエボナイト棒を、中性の箔検電器に近づけます。',
+              update: (t) => {
+                const e = easeInOutCubic(t);
+                state.rodX = lerp(110, 300, e);
+                state.rodY = lerp(85, 118, e);
+              }
+            },
+            {
+              duration: 2.2,
+              caption: '② 静電誘導：金属板の自由電子（−）が反発して下の箔へ移動し、箔同士が反発して開きます。',
+              update: () => {}
+            },
+            {
+              duration: 1.5,
+              caption: '③ 帯電体を遠ざけると、自由電子が元の位置に戻ります。',
+              update: (t) => {
+                const e = easeInOutCubic(t);
+                state.rodX = lerp(300, 110, e);
+                state.rodY = lerp(118, 85, e);
+              }
+            },
+            {
+              duration: 1.8,
+              caption: '④ 元の電気的に中性な状態に戻り、箔は閉じます。（静電誘導の完了）',
+              update: () => {}
+            }
+          ]
+        },
+
+        chargingByInduction: {
+          label: '自動実演: 誘導による帯電',
+          setup: () => {
+            resetElectroscope();
+            state.rodType = -1;
+            state.rodStrength = 0.85;
+            state.rodX = 110;
+            state.rodY = 85;
+            syncControlsUI();
+          },
+          steps: [
+            {
+              duration: 1.3,
+              caption: '① 負（−）の帯電体を金属板に近づけます（静電誘導で箔が開きます）。',
+              update: (t) => {
+                const e = easeInOutCubic(t);
+                state.rodX = lerp(110, 300, e);
+                state.rodY = lerp(85, 118, e);
+              }
+            },
+            {
+              duration: 1.0,
+              caption: '② 箔が開いた状態で、金属板に指で触れます（アース）。',
+              update: () => {
+                state.isGrounded = true;
+                syncControlsUI();
+              }
+            },
+            {
+              duration: 2.2,
+              caption: '③ 押し出された自由電子（−）が指を通って地面へ逃げ、箔が閉じます。',
+              update: () => {}
+            },
+            {
+              duration: 1.0,
+              caption: '④ 帯電体を近づけたまま、先に指を離します（正電荷が閉じ込められます）。',
+              update: () => {
+                state.isGrounded = false;
+                syncControlsUI();
+              }
+            },
+            {
+              duration: 1.5,
+              caption: '⑤ 最後に帯電体を遠ざけると、残った正（＋）の電荷が全体に広がります。',
+              update: (t) => {
+                const e = easeInOutCubic(t);
+                state.rodX = lerp(300, 110, e);
+                state.rodY = lerp(118, 85, e);
+              }
+            },
+            {
+              duration: 2.2,
+              caption: '⑥ 箔検電器全体が正（＋）に帯電し、帯電体を遠ざけても箔が開いたままになります！',
+              update: () => {}
+            }
+          ]
+        },
+
+        chargingByContact: {
+          label: '自動実演: 接触による帯電',
+          setup: () => {
+            resetElectroscope();
+            state.rodType = -1;
+            state.rodStrength = 0.85;
+            state.rodX = 110;
+            state.rodY = 85;
+            syncControlsUI();
+          },
+          steps: [
+            {
+              duration: 1.5,
+              caption: '① 負（−）の帯電体を金属板に直接接触させます。',
+              update: (t) => {
+                const e = easeInOutCubic(t);
+                state.rodX = lerp(110, 300, e);
+                state.rodY = lerp(85, 158, e);
+              }
+            },
+            {
+              duration: 1.8,
+              caption: '② 接触により、帯電体から金属板へ自由電子（−）が直接移動します。',
+              update: () => {}
+            },
+            {
+              duration: 1.5,
+              caption: '③ 帯電体を遠ざけます。',
+              update: (t) => {
+                const e = easeInOutCubic(t);
+                state.rodX = lerp(300, 110, e);
+                state.rodY = lerp(158, 85, e);
+              }
+            },
+            {
+              duration: 2.2,
+              caption: '④ 箔検電器全体が負（−）に帯電したままとなり、箔が開き続けます。',
+              update: () => {}
+            }
+          ]
+        }
+      };
+
+      function startDemo(demoKey) {
+        const def = DEMOS[demoKey];
+        if (!def) return;
+        demo.active = true;
+        demo.name = demoKey;
+        demo.elapsed = 0;
+        demo.steps = def.steps;
+        def.setup();
+        document.getElementById('modeBadge').textContent = def.label;
+        document.getElementById('modeBadge').className = 'shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700';
+        document.getElementById('stopDemoBtn').classList.remove('hidden');
+      }
+
+      function stopDemo(keepCaption = false) {
+        if (!demo.active) return;
+        demo.active = false;
+        demo.name = null;
+        document.getElementById('modeBadge').textContent = '手動操作';
+        document.getElementById('modeBadge').className = 'shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-100 text-blue-700';
+        document.getElementById('stopDemoBtn').classList.add('hidden');
+        if (!keepCaption) {
+          document.getElementById('captionText').textContent = '帯電体をドラッグして金属板に近づけたり、接触させたりしてみましょう。';
+        }
+      }
+
+      function updateDemo(dt) {
+        if (!demo.active) return;
+        demo.elapsed += dt;
+        let acc = 0;
+        for (let i = 0; i < demo.steps.length; i++) {
+          const step = demo.steps[i];
+          if (demo.elapsed < acc + step.duration) {
+            const localT = (demo.elapsed - acc) / step.duration;
+            document.getElementById('captionText').textContent = step.caption;
+            step.update(localT);
+            return;
+          }
+          acc += step.duration;
+        }
+        // Finished all steps
+        stopDemo(true);
+      }
+
+      // =========================================================================
+      // 5. Physics Update Loop
+      // =========================================================================
+      function resetElectroscope() {
+        state.qNet = 0;
+        state.isGrounded = false;
+        state.groundFlow = 0;
+        syncControlsUI();
+      }
+
+      function updatePhysics(dt) {
+        state.time += dt;
+        updateDemo(dt);
+
+        // 1. Compute distance from rod center to top of metal plate
+        const dx = state.rodX - PLATE_X;
+        const dy = state.rodY - (PLATE_Y - 8);
+        const dist = Math.hypot(dx, dy);
+
+        // 2. Rod effective charge (-1 to +1)
+        const rodCharge = state.rodType * state.rodStrength;
+
+        // 3. Electrostatic induction influence (smooth inverse-power falloff)
+        const rawInfluence = 1 / (1 + Math.pow(dist / 92, 2.3));
+        const influence = dist > 260 ? Math.max(0, rawInfluence - 0.08) : rawInfluence;
+        state.inducedShift = rodCharge * influence * 0.92;
+
+        // 4. Check direct contact with metal plate
+        const touching = Math.abs(dx) < (PLATE_W * 0.5 + state.rodW * 0.32) &&
+                         state.rodY + state.rodH * 0.5 >= PLATE_Y - 12 &&
+                         state.rodY - state.rodH * 0.5 <= PLATE_Y + 12;
+        state.isTouchingPlate = touching;
+
+        if (touching && state.rodType !== 0 && !state.isGrounded) {
+          // Charge transfer by contact: qNet approaches rodCharge * 0.85
+          const targetQ = rodCharge * 0.85;
+          const diff = targetQ - state.qNet;
+          state.qNet += diff * Math.min(1, dt * 4.5);
+          if (Math.abs(diff) > 0.03) {
+            state.contactGlow = Math.min(1, state.contactGlow + dt * 5);
+          }
+        } else {
+          state.contactGlow = Math.max(0, state.contactGlow - dt * 3);
+        }
+
+        // 5. Grounding (Finger touching metal plate)
+        // When grounded, leaf charge becomes 0: qNet * 0.55 + inducedShift = 0
+        if (state.isGrounded) {
+          const targetQNet = Math.max(-1.0, Math.min(1.0, -state.inducedShift / 0.55));
+          const prevQ = state.qNet;
+          state.qNet += (targetQNet - state.qNet) * Math.min(1, dt * 6.5);
+          const rate = (state.qNet - prevQ) / Math.max(dt, 0.001);
+          // Positive dQ/dt means electrons left to Earth; negative dQ/dt means electrons entered from Earth
+          state.groundFlow = lerp(state.groundFlow, rate, Math.min(1, dt * 10));
+        } else {
+          state.groundFlow = lerp(state.groundFlow, 0, Math.min(1, dt * 8));
+        }
+
+        // 6. Charge distribution (Conservation: qPlate + qLeaves = qNet)
+        state.qPlate = state.qNet * 0.45 - state.inducedShift;
+        state.qLeaves = state.qNet * 0.55 + state.inducedShift;
+
+        // 7. Gold Leaf Opening Angle (Damped Harmonic Oscillator)
+        const leafMag = Math.abs(state.qLeaves);
+        const targetAngle = 2.0 + Math.min(64, Math.pow(leafMag, 0.85) * 62);
+        const stiffness = 65;
+        const damping = 9.5;
+        const acc = stiffness * (targetAngle - state.leafAngle) - damping * state.leafVel;
+        state.leafVel += acc * dt;
+        state.leafAngle = Math.max(1.5, Math.min(72, state.leafAngle + state.leafVel * dt));
+
+        // 8. Update Free Electron Particle Targets
+        updateElectrons(dt);
+
+        // 9. Update Live Status & Explanation UI
+        updateStatusUI();
+      }
+
+      function updateElectrons(dt) {
+        // Desired total electrons = TOTAL_PROTONS - round(qNet * 8)
+        const desiredTotal = Math.max(6, Math.min(22, Math.round(TOTAL_PROTONS - state.qNet * 7.5)));
+        // Desired electrons on plate vs leaves
+        // Neutral plate has 6 protons, leaves have 8 protons (4 each).
+        const plateProtons = 6;
+        const desiredPlate = Math.max(1, Math.min(desiredTotal - 2, Math.round(plateProtons - state.qPlate * 6.5)));
+        const desiredLeaves = desiredTotal - desiredPlate;
+        const desiredLeft = Math.ceil(desiredLeaves / 2);
+        const desiredRight = desiredLeaves - desiredLeft;
+
+        const rad = (state.leafAngle * Math.PI) / 180;
+
+        for (let i = 0; i < electrons.length; i++) {
+          const e = electrons[i];
+          if (i < desiredTotal) {
+            e.active = true;
+            e.alpha = Math.min(1, e.alpha + dt * 5);
+
+            if (i < desiredPlate) {
+              // Distribute along metal plate
+              const frac = desiredPlate === 1 ? 0.5 : i / (desiredPlate - 1);
+              e.targetX = PLATE_X - 48 + frac * 96;
+              e.targetY = PLATE_Y + Math.sin(state.time * 2.5 + e.phase) * 2.2;
+            } else if (i < desiredPlate + desiredLeft) {
+              // Distribute along left gold leaf
+              const idx = i - desiredPlate;
+              const frac = (idx + 0.7) / (desiredLeft + 0.4);
+              const r = 18 + frac * (LEAF_LEN - 26);
+              e.targetX = HINGE_X - Math.sin(rad) * r;
+              e.targetY = HINGE_Y + Math.cos(rad) * r;
+            } else {
+              // Distribute along right gold leaf
+              const idx = i - desiredPlate - desiredLeft;
+              const frac = (idx + 0.7) / (desiredRight + 0.4);
+              const r = 18 + frac * (LEAF_LEN - 26);
+              e.targetX = HINGE_X + Math.sin(rad) * r;
+              e.targetY = HINGE_Y + Math.cos(rad) * r;
+            }
+
+            e.x += (e.targetX - e.x) * Math.min(1, dt * 7.5);
+            e.y += (e.targetY - e.y) * Math.min(1, dt * 7.5);
+          } else {
+            e.active = false;
+            // If grounded, drift toward finger on right side of plate
+            if (state.isGrounded) {
+              e.x += (PLATE_X + PLATE_W * 0.5 + 30 - e.x) * Math.min(1, dt * 6);
+              e.y += (PLATE_Y - e.y) * Math.min(1, dt * 6);
+            }
+            e.alpha = Math.max(0, e.alpha - dt * 5);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. Canvas Rendering
+      // =========================================================================
+      function render() {
+        ctx.save();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Center logical 600x500 coordinate space inside canvas
+        const viewW = canvas.width / dpr;
+        const viewH = canvas.height / dpr;
+        const offsetX = (viewW - LOGICAL_W * scale) / 2;
+        const offsetY = (viewH - LOGICAL_H * scale) / 2;
+
+        ctx.scale(dpr, dpr);
+        ctx.translate(offsetX, offsetY);
+        ctx.scale(scale, scale);
+
+        // Draw Lab Bench / Table Surface
+        drawLabBench();
+
+        // Draw Electroscope Back Glass & Metal Rod
+        drawFlaskBack();
+        drawMetalRodAndLeaves();
+        drawRubberStopper();
+        drawMetalPlate();
+
+        // Draw Fixed Positive Charges (+) & Mobile Electrons (-)
+        if (state.showCharges) {
+          drawCharges();
+        }
+
+        // Draw Front Glass Reflections
+        drawFlaskFront();
+
+        // Draw Grounding Hand & Earth Symbol if grounded
+        if (state.isGrounded) {
+          drawGroundingHand();
+        }
+
+        // Draw Contact Glow if touching
+        if (state.contactGlow > 0.02) {
+          drawContactGlow();
+        }
+
+        // Draw Draggable Charged Rod
+        drawChargedRod();
+
+        ctx.restore();
+      }
+
+      function drawLabBench() {
+        const y = 460;
+        const grad = ctx.createLinearGradient(0, y, 0, LOGICAL_H);
+        grad.addColorStop(0, '#e2e8f0');
+        grad.addColorStop(1, '#cbd5e1');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, y, LOGICAL_W, LOGICAL_H - y);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(LOGICAL_W, y);
+        ctx.stroke();
+
+        // Subtle shadow under flask
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.08)';
+        ctx.beginPath();
+        ctx.ellipse(300, 463, 108, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function traceFlaskPath() {
+        ctx.beginPath();
+        // Neck top-left
+        ctx.moveTo(265, 224);
+        ctx.lineTo(265, 258);
+        // Curve out to round lab flask body
+        ctx.bezierCurveTo(265, 276, 192, 304, 192, 382);
+        ctx.quadraticCurveTo(192, 460, 252, 460);
+        ctx.lineTo(348, 460);
+        ctx.quadraticCurveTo(408, 460, 408, 382);
+        ctx.bezierCurveTo(408, 304, 335, 276, 335, 258);
+        ctx.lineTo(335, 224);
+        ctx.closePath();
+      }
+
+      function drawFlaskBack() {
+        ctx.save();
+        traceFlaskPath();
+        const grad = ctx.createLinearGradient(192, 240, 408, 460);
+        grad.addColorStop(0, 'rgba(224, 242, 254, 0.35)');
+        grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.55)');
+        grad.addColorStop(1, 'rgba(203, 213, 225, 0.35)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawFlaskFront() {
+        ctx.save();
+        traceFlaskPath();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Glass specular highlight on left
+        ctx.beginPath();
+        ctx.moveTo(212, 378);
+        ctx.bezierCurveTo(212, 326, 252, 294, 272, 276);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Secondary subtle reflection on right
+        ctx.beginPath();
+        ctx.moveTo(392, 384);
+        ctx.quadraticCurveTo(392, 434, 358, 446);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Neck rim
+        ctx.fillStyle = '#e2e8f0';
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(258, 220, 84, 9, 4.5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawRubberStopper() {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(268, 214);
+        ctx.lineTo(332, 214);
+        ctx.lineTo(327, 252);
+        ctx.lineTo(273, 252);
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(268, 214, 332, 214);
+        grad.addColorStop(0, '#334155');
+        grad.addColorStop(0.35, '#475569');
+        grad.addColorStop(1, '#1e293b');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawMetalPlate() {
+        ctx.save();
+        const x = PLATE_X - PLATE_W / 2;
+        const y = PLATE_Y - PLATE_H / 2;
+        const grad = ctx.createLinearGradient(x, y, x, y + PLATE_H);
+        grad.addColorStop(0, '#f1f5f9');
+        grad.addColorStop(0.4, '#cbd5e1');
+        grad.addColorStop(1, '#64748b');
+
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(x, y, PLATE_W, PLATE_H, 8);
+        ctx.fill();
+        ctx.stroke();
+
+        // Subtle label
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 11px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('金属板', PLATE_X + PLATE_W / 2 + 10, PLATE_Y + 4);
+        ctx.restore();
+      }
+
+      function drawMetalRodAndLeaves() {
+        ctx.save();
+        // Vertical metal rod
+        const rodGrad = ctx.createLinearGradient(294, 0, 306, 0);
+        rodGrad.addColorStop(0, '#94a3b8');
+        rodGrad.addColorStop(0.4, '#e2e8f0');
+        rodGrad.addColorStop(1, '#475569');
+        ctx.fillStyle = rodGrad;
+        ctx.fillRect(295, PLATE_Y + PLATE_H / 2, 10, HINGE_Y - (PLATE_Y + PLATE_H / 2) + 4);
+        ctx.strokeStyle = '#475569';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(295, PLATE_Y + PLATE_H / 2, 10, HINGE_Y - (PLATE_Y + PLATE_H / 2) + 4);
+
+        // Gold Leaves
+        const rad = (state.leafAngle * Math.PI) / 180;
+
+        // Left Leaf
+        ctx.save();
+        ctx.translate(HINGE_X, HINGE_Y);
+        ctx.rotate(rad);
+        drawSingleLeaf(-1);
+        ctx.restore();
+
+        // Right Leaf
+        ctx.save();
+        ctx.translate(HINGE_X, HINGE_Y);
+        ctx.rotate(-rad);
+        drawSingleLeaf(1);
+        ctx.restore();
+
+        // Hinge Pin
+        ctx.beginPath();
+        ctx.arc(HINGE_X, HINGE_Y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#64748b';
+        ctx.fill();
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Label for Gold Leaves
+        ctx.fillStyle = '#b45309';
+        ctx.font = '600 11px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('箔（はく）', 416, 388);
+        ctx.restore();
+      }
+
+      function drawSingleLeaf(side) {
+        const grad = ctx.createLinearGradient(-LEAF_W / 2, 0, LEAF_W / 2, LEAF_LEN);
+        grad.addColorStop(0, '#fde047');
+        grad.addColorStop(0.5, '#f59e0b');
+        grad.addColorStop(1, '#d97706');
+
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-LEAF_W / 2, 0, LEAF_W, LEAF_LEN, [2, 2, 4, 4]);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      function drawChargeDot(x, y, sign, alpha = 1) {
+        if (alpha <= 0.02) return;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const r = 6.8;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = sign > 0 ? '#ef4444' : '#3b82f6';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sign > 0 ? '+' : '−', x, y + 0.5);
+        ctx.restore();
+      }
+
+      function drawCharges() {
+        // 1. Fixed Positive Charges (+) on Metal Plate (6)
+        for (let i = 0; i < 6; i++) {
+          const x = PLATE_X - 48 + (i / 5) * 96;
+          drawChargeDot(x, PLATE_Y - 1, +1, 0.92);
+        }
+
+        // 2. Fixed Positive Charges (+) on Gold Leaves (4 each)
+        const rad = (state.leafAngle * Math.PI) / 180;
+        for (let i = 0; i < 4; i++) {
+          const r = 22 + (i / 3) * (LEAF_LEN - 34);
+          // Left leaf
+          drawChargeDot(HINGE_X - Math.sin(rad) * r, HINGE_Y + Math.cos(rad) * r, +1, 0.9);
+          // Right leaf
+          drawChargeDot(HINGE_X + Math.sin(rad) * r, HINGE_Y + Math.cos(rad) * r, +1, 0.9);
+        }
+
+        // 3. Mobile Free Electrons (-)
+        for (let i = 0; i < electrons.length; i++) {
+          const e = electrons[i];
+          if (e.alpha > 0.02) {
+            // Slight offset so overlapping + and - remain both distinguishable
+            drawChargeDot(e.x + 4, e.y + 4, -1, e.alpha * 0.95);
+          }
+        }
+      }
+
+      function drawGroundingHand() {
+        ctx.save();
+        const touchX = PLATE_X + PLATE_W / 2 - 4;
+        const touchY = PLATE_Y;
+
+        // Stylized Finger / Hand touching the right edge of the metal plate
+        ctx.fillStyle = '#fed7aa';
+        ctx.strokeStyle = '#c2410c';
+        ctx.lineWidth = 1.8;
+
+        ctx.beginPath();
+        ctx.roundRect(touchX, touchY - 9, 52, 18, [9, 6, 6, 9]);
+        ctx.fill();
+        ctx.stroke();
+
+        // Fingernail detail
+        ctx.fillStyle = '#ffedd5';
+        ctx.beginPath();
+        ctx.roundRect(touchX + 4, touchY - 5, 11, 10, 4);
+        ctx.fill();
+
+        // Ground Wire from hand down to Earth symbol
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(touchX + 52, touchY);
+        ctx.lineTo(touchX + 82, touchY);
+        ctx.lineTo(touchX + 82, touchY + 54);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Earth Symbol (⏚)
+        const gx = touchX + 82;
+        const gy = touchY + 54;
+        ctx.strokeStyle = '#059669';
+        ctx.lineWidth = 2.8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(gx - 18, gy); ctx.lineTo(gx + 18, gy);
+        ctx.moveTo(gx - 12, gy + 7); ctx.lineTo(gx + 12, gy + 7);
+        ctx.moveTo(gx - 6, gy + 14); ctx.lineTo(gx + 6, gy + 14);
+        ctx.stroke();
+
+        ctx.fillStyle = '#059669';
+        ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('アース（地面）', gx, gy + 30);
+
+        // Animated Electron Flow Arrow if electrons are moving to/from Earth
+        if (Math.abs(state.groundFlow) > 0.08) {
+          const flowingOut = state.groundFlow > 0; // electrons leaving plate to earth
+          const arrowY = touchY - 22;
+          ctx.fillStyle = '#2563eb';
+          ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(
+            flowingOut ? '自由電子が地面へ →' : '← 地面から自由電子が流入',
+            touchX + 42,
+            arrowY
+          );
+        }
+
+        ctx.restore();
+      }
+
+      function drawContactGlow() {
+        ctx.save();
+        ctx.globalAlpha = state.contactGlow * 0.7;
+        const grad = ctx.createRadialGradient(state.rodX, PLATE_Y - 6, 4, state.rodX, PLATE_Y - 6, 36);
+        grad.addColorStop(0, state.rodType > 0 ? 'rgba(244, 63, 94, 0.8)' : 'rgba(59, 130, 246, 0.8)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(state.rodX, PLATE_Y - 6, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawChargedRod() {
+        ctx.save();
+        const x = state.rodX - state.rodW / 2;
+        const y = state.rodY - state.rodH / 2;
+
+        // Drop shadow
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.18)';
+        ctx.shadowBlur = state.isDragging ? 14 : 6;
+        ctx.shadowOffsetY = state.isDragging ? 6 : 3;
+
+        // Rod body color based on type
+        const grad = ctx.createLinearGradient(x, y, x, y + state.rodH);
+        if (state.rodType < 0) {
+          // Ebonite rod (dark slate/indigo)
+          grad.addColorStop(0, '#475569');
+          grad.addColorStop(0.5, '#1e293b');
+          grad.addColorStop(1, '#0f172a');
+        } else if (state.rodType > 0) {
+          // Glass rod (translucent sky/rose tint)
+          grad.addColorStop(0, '#ffe4e6');
+          grad.addColorStop(0.5, '#fda4af');
+          grad.addColorStop(1, '#f43f5e');
+        } else {
+          // Neutral rod
+          grad.addColorStop(0, '#e2e8f0');
+          grad.addColorStop(1, '#94a3b8');
+        }
+
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = state.isDragging ? '#2563eb' : (state.rodType > 0 ? '#be123c' : '#334155');
+        ctx.lineWidth = state.isDragging ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.roundRect(x, y, state.rodW, state.rodH, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        // Reset shadow for symbols
+        ctx.shadowColor = 'transparent';
+
+        // Draw charge symbols on the rod
+        if (state.rodType !== 0) {
+          const count = Math.max(2, Math.round(state.rodStrength * 6));
+          for (let i = 0; i < count; i++) {
+            const frac = count === 1 ? 0.5 : i / (count - 1);
+            const cx = x + 18 + frac * (state.rodW - 36);
+            drawChargeDot(cx, state.rodY, state.rodType, 0.96);
+          }
+        } else {
+          ctx.fillStyle = '#334155';
+          ctx.font = 'bold 11px "Noto Sans JP", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('中性（帯電なし）', state.rodX, state.rodY);
+        }
+
+        // Subtle drag hint above rod
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 11px "Noto Sans JP", sans-serif';
+        ctx.textAlign = 'center';
+        const label = state.rodType < 0 ? '負帯電（エボナイト棒）' : state.rodType > 0 ? '正帯電（ガラス棒）' : '帯電なし';
+        ctx.fillText(label, state.rodX, y - 10);
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 7. Pointer (Mouse + Touch) Dragging Logic
+      // =========================================================================
+      function getLogicalPoint(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const viewW = rect.width;
+        const viewH = rect.height;
+        const offsetX = (viewW - LOGICAL_W * scale) / 2;
+        const offsetY = (viewH - LOGICAL_H * scale) / 2;
+        return {
+          x: (clientX - rect.left - offsetX) / scale,
+          y: (clientY - rect.top - offsetY) / scale
+        };
+      }
+
+      function isPointOnRod(px, py) {
+        return (
+          px >= state.rodX - state.rodW / 2 - 14 &&
+          px <= state.rodX + state.rodW / 2 + 14 &&
+          py >= state.rodY - state.rodH / 2 - 14 &&
+          py <= state.rodY + state.rodH / 2 + 14
+        );
+      }
+
+      function clampRodPosition(x, y) {
+        const minX = state.rodW / 2 + 10;
+        const maxX = LOGICAL_W - state.rodW / 2 - 10;
+        const minY = state.rodH / 2 + 24;
+        // Prevent rod from passing below the metal plate
+        const maxY = PLATE_Y - state.rodH / 2 - 4;
+        return {
+          x: Math.max(minX, Math.min(maxX, x)),
+          y: Math.max(minY, Math.min(maxY, y))
+        };
+      }
+
+      function handlePointerDown(clientX, clientY) {
+        const pt = getLogicalPoint(clientX, clientY);
+        if (isPointOnRod(pt.x, pt.y)) {
+          stopDemo();
+          state.isDragging = true;
+          state.dragOffsetX = state.rodX - pt.x;
+          state.dragOffsetY = state.rodY - pt.y;
+          canvas.style.cursor = 'grabbing';
+        }
+      }
+
+      function handlePointerMove(clientX, clientY) {
+        const pt = getLogicalPoint(clientX, clientY);
+        if (state.isDragging) {
+          const clamped = clampRodPosition(pt.x + state.dragOffsetX, pt.y + state.dragOffsetY);
+          state.rodX = clamped.x;
+          state.rodY = clamped.y;
+        } else {
+          canvas.style.cursor = isPointOnRod(pt.x, pt.y) ? 'grab' : 'default';
+        }
+      }
+
+      function handlePointerUp() {
+        if (state.isDragging) {
+          state.isDragging = false;
+          canvas.style.cursor = 'grab';
+        }
+      }
+
+      // Mouse Events
+      canvas.addEventListener('mousedown', (e) => handlePointerDown(e.clientX, e.clientY));
+      window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', handlePointerUp);
+
+      // Touch Events
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          handlePointerDown(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (state.isDragging && e.touches.length > 0) {
+          handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      window.addEventListener('touchend', handlePointerUp);
+
+      // =========================================================================
+      // 8. UI Controls & Live Status Updates
+      // =========================================================================
+      const btnRodNeg = document.getElementById('btnRodNeg');
+      const btnRodPos = document.getElementById('btnRodPos');
+      const btnRodNeutral = document.getElementById('btnRodNeutral');
+      const strengthSlider = document.getElementById('strengthSlider');
+      const strengthValue = document.getElementById('strengthValue');
+      const groundBtn = document.getElementById('groundBtn');
+      const groundBtnDot = document.getElementById('groundBtnDot');
+      const groundBtnText = document.getElementById('groundBtnText');
+      const resetBtn = document.getElementById('resetBtn');
+      const toggleCharges = document.getElementById('toggleCharges');
+      const toggleExplanation = document.getElementById('toggleExplanation');
+      const explanationCard = document.getElementById('explanationCard');
+      const netChargeBadge = document.getElementById('netChargeBadge');
+      const leafAngleBadge = document.getElementById('leafAngleBadge');
+      const physicsExplanation = document.getElementById('physicsExplanation');
+      const stopDemoBtn = document.getElementById('stopDemoBtn');
+
+      function syncControlsUI() {
+        // Rod Type Buttons
+        const activeClass = 'border-blue-500 bg-blue-50 text-blue-700 ring-2 ring-blue-200';
+        const inactiveClass = 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50';
+
+        btnRodNeg.className = `rod-type-btn py-2.5 px-2 rounded-xl border text-xs font-semibold transition flex flex-col items-center gap-1 cursor-pointer ${state.rodType === -1 ? activeClass : inactiveClass}`;
+        btnRodPos.className = `rod-type-btn py-2.5 px-2 rounded-xl border text-xs font-semibold transition flex flex-col items-center gap-1 cursor-pointer ${state.rodType === 1 ? 'border-rose-500 bg-rose-50 text-rose-700 ring-2 ring-rose-200' : inactiveClass}`;
+        btnRodNeutral.className = `rod-type-btn py-2.5 px-2 rounded-xl border text-xs font-semibold transition flex flex-col items-center gap-1 cursor-pointer ${state.rodType === 0 ? 'border-slate-500 bg-slate-100 text-slate-800 ring-2 ring-slate-200' : inactiveClass}`;
+
+        // Strength Slider
+        strengthSlider.value = Math.round(state.rodStrength * 100);
+        strengthValue.textContent = `${Math.round(state.rodStrength * 100)}%`;
+
+        // Ground Button
+        if (state.isGrounded) {
+          groundBtn.className = 'py-3 px-4 rounded-xl border-2 border-emerald-600 bg-emerald-600 text-white font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer shadow-sm';
+          groundBtnDot.className = 'w-2.5 h-2.5 rounded-full bg-white animate-ping';
+          groundBtnText.textContent = '指で触れ中（アースON）';
+        } else {
+          groundBtn.className = 'py-3 px-4 rounded-xl border-2 border-emerald-500/40 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-semibold text-sm transition flex items-center justify-center gap-2 cursor-pointer';
+          groundBtnDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          groundBtnText.textContent = '指で触れる（アース）';
+        }
+      }
+
+      function updateStatusUI() {
+        // Leaf angle badge
+        const angleDisplay = Math.max(0, Math.round(state.leafAngle - 2));
+        leafAngleBadge.textContent = `${angleDisplay}°`;
+
+        // Net charge badge
+        if (state.qNet > 0.08) {
+          netChargeBadge.textContent = '正（＋）に帯電';
+          netChargeBadge.className = 'font-semibold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700';
+        } else if (state.qNet < -0.08) {
+          netChargeBadge.textContent = '負（−）に帯電';
+          netChargeBadge.className = 'font-semibold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700';
+        } else {
+          netChargeBadge.textContent = '中性 (0)';
+          netChargeBadge.className = 'font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700';
+        }
+
+        // Dynamic Japanese physics explanation
+        let text = '';
+        if (state.isGrounded) {
+          if (Math.abs(state.inducedShift) > 0.12) {
+            if (state.rodType < 0) {
+              text = '指で触れてアースしています。負（−）の帯電体に反発した自由電子が指を通って地面へ逃げ、箔の電荷が0になるため箔は閉じます。';
+            } else {
+              text = '指で触れてアースしています。正（＋）の帯電体に引き寄せられて地面から自由電子が流入し、箔の電荷が0になるため箔は閉じます。';
+            }
+          } else {
+            text = '指で触れてアースしているため、検電器と地面の間で自由電子が移動し、電気的に中性になって箔は閉じています。';
+          }
+        } else if (state.isTouchingPlate && state.rodType !== 0) {
+          text = state.rodType < 0
+            ? '負（−）の帯電体が金属板に接触しています。自由電子が金属板へ直接移動し、箔検電器全体が負（−）に帯電します。'
+            : '正（＋）の帯電体が金属板に接触しています。金属板の自由電子が帯電体へ奪われ、箔検電器全体が正（＋）に帯電します。';
+        } else if (Math.abs(state.inducedShift) > 0.14) {
+          if (state.rodType < 0) {
+            text = '負（−）の帯電体を近づけると静電誘導が起こり、金属板の自由電子（−）が反発して下の箔へ移動します。その結果、箔同士が反発して開きます。';
+          } else if (state.rodType > 0) {
+            text = '正（＋）の帯電体を近づけると静電誘導が起こり、箔の自由電子（−）が金属板へ引き寄せられます。その結果、箔が正（＋）に帯電して反発し開きます。';
+          }
+        } else if (Math.abs(state.qNet) > 0.08) {
+          text = state.qNet > 0
+            ? '箔検電器全体が正（＋）に帯電しています（自由電子が不足）。帯電体が遠くにあっても、箔同士が正電荷で反発し合うため開いたままになります。'
+            : '箔検電器全体が負（−）に帯電しています（自由電子が過剰）。帯電体が遠くにあっても、箔同士が負電荷で反発し合うため開いたままになります。';
+        } else {
+          text = '箔検電器は電気的に中性です。金属板と箔の正電荷（＋）と自由電子（−）の数が釣り合っているため、箔は閉じています。';
+        }
+        physicsExplanation.textContent = text;
+      }
+
+      // Event Listeners for Controls
+      btnRodNeg.addEventListener('click', () => { stopDemo(); state.rodType = -1; syncControlsUI(); });
+      btnRodPos.addEventListener('click', () => { stopDemo(); state.rodType = 1; syncControlsUI(); });
+      btnRodNeutral.addEventListener('click', () => { stopDemo(); state.rodType = 0; syncControlsUI(); });
+
+      strengthSlider.addEventListener('input', (e) => {
+        stopDemo();
+        state.rodStrength = Number(e.target.value) / 100;
+        strengthValue.textContent = `${e.target.value}%`;
+      });
+
+      groundBtn.addEventListener('click', () => {
+        stopDemo();
+        state.isGrounded = !state.isGrounded;
+        syncControlsUI();
+      });
+
+      resetBtn.addEventListener('click', () => {
+        stopDemo();
+        resetElectroscope();
+      });
+
+      toggleCharges.addEventListener('change', (e) => {
+        state.showCharges = e.target.checked;
+      });
+
+      toggleExplanation.addEventListener('change', (e) => {
+        state.showExplanation = e.target.checked;
+        explanationCard.style.display = state.showExplanation ? 'block' : 'none';
+      });
+
+      document.querySelectorAll('.demo-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          startDemo(btn.getAttribute('data-demo'));
+        });
+      });
+
+      stopDemoBtn.addEventListener('click', () => stopDemo());
+
+      syncControlsUI();
+
+      // =========================================================================
+      // 9. Main Animation Loop
+      // =========================================================================
+      let lastTime = performance.now();
+
+      function loop(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        updatePhysics(dt);
+        render();
+
+        requestAnimationFrame(loop);
+      }
+
+      window.onload = function () {
+        resizeCanvas();
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
